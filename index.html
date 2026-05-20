@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkyFlow // Real-time Weather Intelligence</title>
+    <meta name="description" content="A premium, real-time weather intelligence dashboard with predictive hourly charting, 7-day outlooks, and localized geotracking.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Main CSS -->
+    <link rel="stylesheet" href="style.css">
+    <!-- Leaflet Map CSS & JS CDN -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="theme-default">
+    <!-- Dynamic Background Effects -->
+    <div id="weather-effects" class="weather-effects"></div>
+    <div class="background-radial-glow"></div>
+
+    <!-- Offline Alert -->
+    <div id="offline-banner" class="offline-banner hidden">
+        <i data-lucide="wifi-off"></i>
+        <span>You are currently offline. Displaying cached weather data.</span>
+    </div>
+
+    <!-- Severe Weather Warning Banner -->
+    <div id="alerts-banner" class="alerts-banner hidden">
+        <i data-lucide="alert-triangle" class="alert-icon"></i>
+        <div class="alert-info-text">
+            <span class="alert-title" id="alert-banner-title">Severe Weather Warning</span>
+            <span class="alert-description" id="alert-banner-desc">--</span>
+        </div>
+        <button id="close-alert-btn" class="close-alert-btn" aria-label="Close alerts">
+            <i data-lucide="x"></i>
+        </button>
+    </div>
+
+    <!-- Main App Container -->
+    <div class="app-container">
+        
+        <!-- Main Content Area -->
+        <main class="main-content">
+            
+            <!-- Top Dashboard Header / Controls -->
+            <header class="dashboard-header">
+                <!-- Logo Area -->
+                <div class="logo-area">
+                    <div class="logo-icon-wrapper">
+                        <i data-lucide="cloud-lightning" class="logo-icon"></i>
+                    </div>
+                    <div>
+                        <h1 class="logo-title">SkyFlow</h1>
+                        <p class="logo-tagline">Weather Intelligence</p>
+                    </div>
+                </div>
+
+                <!-- Search Component -->
+                <div class="search-bar-wrapper">
+                    <div class="search-input-container">
+                        <i data-lucide="search" class="search-icon"></i>
+                        <input 
+                            type="text" 
+                            id="search-input" 
+                            placeholder="Search city, region or country..." 
+                            autocomplete="off"
+                            aria-label="Search city"
+                        />
+                        <button id="clear-search-btn" class="clear-btn hidden" aria-label="Clear search">
+                            <i data-lucide="x"></i>
+                        </button>
+                    </div>
+                    <!-- Autocomplete Suggestions Dropdown -->
+                    <div id="search-suggestions" class="search-suggestions-dropdown hidden"></div>
+                </div>
+
+                <!-- Action Controls -->
+                <div class="header-controls">
+                    <!-- Geolocation Button -->
+                    <button id="geo-btn" class="control-btn" title="Locate Me" aria-label="Locate current position">
+                        <i data-lucide="navigation"></i>
+                        <span class="btn-text">Locate</span>
+                    </button>
+
+                    <!-- Unit Toggle Button -->
+                    <button id="unit-toggle-btn" class="control-btn unit-toggle" title="Toggle Units" aria-label="Toggle Temperature Units">
+                        <span class="unit-indicator active" id="unit-c">°C</span>
+                        <span class="unit-divider">|</span>
+                        <span class="unit-indicator" id="unit-f">°F</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Dashboard Grid View -->
+            <div class="dashboard-grid">
+                
+                <!-- COLUMN 1: Current Weather & Critical Stats -->
+                <div class="grid-col-primary">
+                    
+                    <!-- Main Current Weather Card -->
+                    <section class="card current-weather-card" id="current-weather-section">
+                        <!-- Card skeleton loading will go here when fetching -->
+                        <div class="skeleton-wrapper" id="current-weather-skeleton">
+                            <div class="skeleton skeleton-title"></div>
+                            <div class="skeleton skeleton-temp"></div>
+                            <div class="skeleton skeleton-text"></div>
+                            <div class="skeleton skeleton-meta"></div>
+                        </div>
+
+                        <div class="card-content hidden" id="current-weather-content">
+                            <div class="current-header">
+                                <div>
+                                    <div class="location-title-row">
+                                        <h2 id="current-city-name">--</h2>
+                                    </div>
+                                    <p id="current-date-time" class="current-date">--</p>
+                                </div>
+                                <div class="weather-badge" id="weather-badge-desc">
+                                    <span>--</span>
+                                </div>
+                            </div>
+
+                            <div class="current-body">
+                                <div class="temp-display-container">
+                                    <span id="current-temp-value" class="temp-value">--</span>
+                                    <span id="current-temp-unit" class="temp-unit">°</span>
+                                </div>
+                                <div class="weather-large-icon-container">
+                                    <div id="weather-primary-icon-element">
+                                        <!-- Dynamic weather icon here -->
+                                        <i data-lucide="cloud-sun" class="weather-large-icon"></i>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="current-footer">
+                                <div class="meta-item">
+                                    <i data-lucide="thermometer" class="meta-icon text-temp"></i>
+                                    <div>
+                                        <span class="meta-label">Feels Like</span>
+                                        <span class="meta-value" id="current-feels-like">--</span>
+                                    </div>
+                                </div>
+                                <div class="meta-item">
+                                    <i data-lucide="arrow-up-right" class="meta-icon text-max"></i>
+                                    <div>
+                                        <span class="meta-label">High</span>
+                                        <span class="meta-value" id="current-temp-max">--</span>
+                                    </div>
+                                </div>
+                                <div class="meta-item">
+                                    <i data-lucide="arrow-down-right" class="meta-icon text-min"></i>
+                                    <div>
+                                        <span class="meta-label">Low</span>
+                                        <span class="meta-value" id="current-temp-min">--</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Weather Highlights / Detailed Stats Grid -->
+                    <section class="highlights-section">
+                        <h3 class="group-title">Today's Weather Analytics</h3>
+                        
+                        <div class="highlights-grid">
+                            
+                            <!-- Card 1: Humidity -->
+                            <div class="card mini-card highlight-card" id="humidity-card">
+                                <div class="mini-card-header">
+                                    <span class="mini-card-title">Humidity</span>
+                                    <i data-lucide="droplets" class="highlight-icon icon-humidity"></i>
+                                </div>
+                                <div class="mini-card-body">
+                                    <div class="gauge-metric-container">
+                                        <span class="highlight-value" id="val-humidity">--</span>
+                                        <span class="highlight-unit">%</span>
+                                    </div>
+                                    <!-- Progress indicator bar -->
+                                    <div class="progress-bar-container">
+                                        <div class="progress-fill" id="fill-humidity" style="width: 0%;"></div>
+                                    </div>
+                                    <p class="highlight-summary" id="desc-humidity">--</p>
+                                </div>
+                            </div>
+
+                            <!-- Card 2: Wind Metrics -->
+                            <div class="card mini-card highlight-card" id="wind-card">
+                                <div class="mini-card-header">
+                                    <span class="mini-card-title">Wind Velocity</span>
+                                    <i data-lucide="wind" class="highlight-icon icon-wind"></i>
+                                </div>
+                                <div class="mini-card-body">
+                                    <div class="gauge-metric-container">
+                                        <span class="highlight-value" id="val-wind">--</span>
+                                        <span class="highlight-unit" id="unit-wind">km/h</span>
+                                    </div>
+                                    <div class="wind-direction-row">
+                                        <div class="compass-wrapper">
+                                            <div class="compass-needle" id="compass-needle-dir">
+                                                <i data-lucide="arrow-up" class="needle-arrow"></i>
+                                            </div>
+                                        </div>
+                                        <span class="wind-direction-text" id="desc-wind-dir">--</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Card 3: UV Index -->
+                            <div class="card mini-card highlight-card" id="uv-card">
+                                <div class="mini-card-header">
+                                    <span class="mini-card-title">UV Index</span>
+                                    <i data-lucide="sun" class="highlight-icon icon-uv"></i>
+                                </div>
+                                <div class="mini-card-body">
+                                    <div class="gauge-metric-container">
+                                        <span class="highlight-value" id="val-uv">--</span>
+                                    </div>
+                                    <div class="progress-bar-container uv-progress">
+                                        <div class="progress-fill" id="fill-uv" style="width: 0%;"></div>
+                                    </div>
+                                    <p class="highlight-summary" id="desc-uv">--</p>
+                                </div>
+                            </div>
+
+                            <!-- Card 4: Barometric Pressure -->
+                            <div class="card mini-card highlight-card" id="pressure-card">
+                                <div class="mini-card-header">
+                                    <span class="mini-card-title">Pressure</span>
+                                    <i data-lucide="gauge" class="highlight-icon icon-pressure"></i>
+                                </div>
+                                <div class="mini-card-body">
+                                    <div class="gauge-metric-container">
+                                        <span class="highlight-value" id="val-pressure">--</span>
+                                        <span class="highlight-unit">hPa</span>
+                                    </div>
+                                    <p class="highlight-summary" id="desc-pressure">--</p>
+                                </div>
+                            </div>
+
+                            <!-- Card 5: Sunrise & Sunset -->
+                            <div class="card mini-card highlight-card" id="sun-events-card">
+                                <div class="mini-card-header">
+                                    <span class="mini-card-title">Solar Schedule</span>
+                                    <i data-lucide="sunrise" class="highlight-icon icon-sun-schedule"></i>
+                                </div>
+                                <div class="mini-card-body sun-events-body">
+                                    <div class="sun-event-item">
+                                        <i data-lucide="sunrise" class="sun-icon-inline text-sunrise"></i>
+                                        <div>
+                                            <span class="sun-label">Sunrise</span>
+                                            <span class="sun-time" id="val-sunrise">--:--</span>
+                                        </div>
+                                    </div>
+                                    <div class="sun-event-item">
+                                        <i data-lucide="sunset" class="sun-icon-inline text-sunset"></i>
+                                        <div>
+                                            <span class="sun-label">Sunset</span>
+                                            <span class="sun-time" id="val-sunset">--:--</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Card 6: Clouds & Precipitation -->
+                            <div class="card mini-card highlight-card" id="rain-card">
+                                <div class="mini-card-header">
+                                    <span class="mini-card-title">Precipitation</span>
+                                    <i data-lucide="cloud-rain" class="highlight-icon icon-precipitation"></i>
+                                </div>
+                                <div class="mini-card-body">
+                                    <div class="gauge-metric-container">
+                                        <span class="highlight-value" id="val-rain">--</span>
+                                        <span class="highlight-unit">mm</span>
+                                    </div>
+                                    <p class="highlight-summary" id="desc-rain">--</p>
+                                </div>
+                            </div>
+
+                        </div>
+                    </section>
+
+                    <!-- Weather Trends Chart Card -->
+                    <section class="card trends-card">
+                        <div class="card-header-row">
+                            <h3 class="card-section-title">7-Day Temperature & Rain Trends</h3>
+                            <span class="accent-badge">Weekly Analytics</span>
+                        </div>
+                        <div class="trends-chart-wrapper">
+                            <svg id="trends-svg" viewBox="0 0 600 220" preserveAspectRatio="none" class="trends-svg-chart"></svg>
+                            <div class="trends-labels" id="trends-chart-labels"></div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- COLUMN 2: Forecast Modules -->
+                <div class="grid-col-secondary">
+                    
+                    <!-- Hourly Forecast Card -->
+                    <section class="card hourly-forecast-card">
+                        <div class="card-header-row">
+                            <h3 class="card-section-title">Hourly Forecast</h3>
+                            <span class="accent-badge">24 Hours</span>
+                        </div>
+                        
+                        <div class="hourly-forecast-outer">
+                            <div class="hourly-scroll-container" id="hourly-forecast-container">
+                                <!-- Skeleton Loaders -->
+                                <div class="hourly-skeleton-item"></div>
+                                <div class="hourly-skeleton-item"></div>
+                                <div class="hourly-skeleton-item"></div>
+                                <div class="hourly-skeleton-item"></div>
+                                <div class="hourly-skeleton-item"></div>
+                                <div class="hourly-skeleton-item"></div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 7-Day Forecast Card -->
+                    <section class="card daily-forecast-card">
+                        <div class="card-header-row">
+                            <h3 class="card-section-title">7-Day Forecast</h3>
+                            <i data-lucide="calendar" class="card-icon text-muted"></i>
+                        </div>
+                        
+                        <div class="daily-forecast-container" id="daily-forecast-container">
+                            <!-- Skeleton Loaders -->
+                            <div class="daily-skeleton-item"></div>
+                            <div class="daily-skeleton-item"></div>
+                            <div class="daily-skeleton-item"></div>
+                            <div class="daily-skeleton-item"></div>
+                            <div class="daily-skeleton-item"></div>
+                        </div>
+                    </section>
+
+                </div>
+
+            </div>
+
+            <!-- Bottom Interactive Section (Full Width Map & Extras) -->
+            <section class="dashboard-bottom-grid">
+                <!-- Interactive Weather Map -->
+                <div class="card map-card">
+                    <h3 class="group-title">Interactive Weather Radar Map</h3>
+                    <div id="map-container" class="map-container-element"></div>
+                    <p class="map-hint">Click anywhere on the map to query the weather for that location</p>
+                </div>
+                
+                <!-- Side Panel: Air Quality & Smart Advice -->
+                <div class="bottom-side-panel">
+                    <!-- Air Quality Card -->
+                    <div class="card aqi-card">
+                        <h3 class="group-title">Air Quality Index (AQI)</h3>
+                        <div class="aqi-display">
+                            <div class="aqi-gauge" id="aqi-gauge-circle">
+                                <span class="aqi-value" id="aqi-val">--</span>
+                                <span class="aqi-label" id="aqi-desc">--</span>
+                            </div>
+                            <div class="aqi-details">
+                                <div class="aqi-detail-item">
+                                    <span class="aqi-detail-label">PM2.5</span>
+                                    <span class="aqi-detail-val" id="aqi-pm25">-- µg/m³</span>
+                                </div>
+                                <div class="aqi-detail-item">
+                                    <span class="aqi-detail-label">PM10</span>
+                                    <span class="aqi-detail-val" id="aqi-pm10">-- µg/m³</span>
+                                </div>
+                                <div class="aqi-detail-item">
+                                    <span class="aqi-detail-label">Ozone (O₃)</span>
+                                    <span class="aqi-detail-val" id="aqi-ozone">-- µg/m³</span>
+                                </div>
+                                <div class="aqi-detail-item">
+                                    <span class="aqi-detail-label">NO₂</span>
+                                    <span class="aqi-detail-val" id="aqi-no2">-- µg/m³</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Smart Recommendations Card -->
+                    <div class="card recommendation-card">
+                        <h3 class="group-title">Smart Activity & Attire Tips</h3>
+                        <div class="recommendations-container" id="recommendations-content">
+                            <div class="rec-item">
+                                <div class="rec-icon-wrapper" style="color: #38bdf8;"><i data-lucide="shirt"></i></div>
+                                <div>
+                                    <h4 class="rec-title">Clothing Recommendation</h4>
+                                    <p class="rec-text" id="rec-clothing">Fetching recommendations...</p>
+                                </div>
+                            </div>
+                            <div class="rec-item">
+                                <div class="rec-icon-wrapper" style="color: #f59e0b;"><i data-lucide="smile"></i></div>
+                                <div>
+                                    <h4 class="rec-title">Outdoor Activities</h4>
+                                    <p class="rec-text" id="rec-activity">Fetching recommendations...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Error Toast Notification -->
+    <div id="error-toast" class="error-toast hidden">
+        <div class="toast-content">
+            <i data-lucide="alert-circle" class="toast-error-icon"></i>
+            <span id="error-toast-message">Unable to fetch weather data. Please try again.</span>
+        </div>
+        <button id="close-toast-btn" class="toast-close" aria-label="Close message">
+            <i data-lucide="x"></i>
+        </button>
+    </div>
+
+    <!-- Scripts -->
+    <script src="app.js"></script>
+</body>
+</html>
